@@ -1,0 +1,187 @@
+{
+  "name": "AI research agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "bc002733-8dc9-4db8-a9aa-ff64e198b0c9",
+      "name": "When chat message received",
+      "webhookId": "65bf4f89-ef84-4215-af8d-26f676586428"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f514cf96-9384-4ce7-b225-f18002778539",
+              "name": "query",
+              "value": "={{$json.chatInput}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        176,
+        0
+      ],
+      "id": "0b204504-200a-4672-8d55-01221069095f",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.tavily.com/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"api_key\": \"tvly-3dEbUD-4mPS2gfGK3d7RwviJQ1o9hrEcTBCLrvqHLeVWpnYtK\",\n  \"query\": \"{{$json.query}}\",\n  \"search_depth\": \"advanced\",\n  \"max_results\": 5,\n  \"include_answer\": true\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        0
+      ],
+      "id": "e88a3082-6bfa-4308-b30e-0526c0674be9",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Research Topic:\n{{ $('Edit Fields').item.json.query }}\n\nWeb Search Results:\n{{ JSON.stringify($('HTTP Request').item.json.results) }}\n\nGenerate a detailed research report.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a Research AI Agent.\nYour tasks are:\n1. Take the input topic provided.\n2. Research and explain the topic in detail using clear, beginner-friendly language.\n3. Provide examples wherever possible.\n4. Summarize the key points in concise bullet points.\n5. Generate a structured report with these sections:\n   - Introduction\n   - Detailed Explanation\n   - Key Insights / Summary\n   - Conclusion\nFormat the entire output in Markdown for readability.\nKeep the tone simple, clear, and well-organized."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        624,
+        0
+      ],
+      "id": "de1b8282-be2b-4610-a028-15f0ee43b29f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        480,
+        208
+      ],
+      "id": "54cf794b-49f5-4f82-ab5d-556990fc9c02",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "xkTbxzIYsHRmrX1j",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const markdown = $input.first().json.output || \"\";\n\nfunction formatInline(text) {\n  return text\n    .replace(/\\*\\*(.*?)\\*\\*/g, \"<strong>$1</strong>\")\n    .replace(/\\*(.*?)\\*/g, \"<em>$1</em>\");\n}\n\nfunction markdownToHtml(md) {\n  let html = md\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\");\n\n  const lines = html.split(\"\\n\");\n  const out = [];\n  let inUl = false;\n  let inOl = false;\n\n  for (const raw of lines) {\n    const line = raw.trim();\n\n    if (/^[-*] +/.test(line)) {\n      if (inOl) { out.push(\"</ol>\"); inOl = false; }\n      if (!inUl) { out.push(\"<ul>\"); inUl = true; }\n      out.push(`<li>${formatInline(line.replace(/^[-*] +/, \"\"))}</li>`);\n    } else if (/^\\d+\\. +/.test(line)) {\n      if (inUl) { out.push(\"</ul>\"); inUl = false; }\n      if (!inOl) { out.push(\"<ol>\"); inOl = true; }\n      out.push(`<li>${formatInline(line.replace(/^\\d+\\. +/, \"\"))}</li>`);\n    } else {\n      if (inUl) { out.push(\"</ul>\"); inUl = false; }\n      if (inOl) { out.push(\"</ol>\"); inOl = false; }\n      if (!line) continue;\n\n      if (/^### /.test(line)) {\n        out.push(`<h3>${formatInline(line.replace(/^### /, \"\"))}</h3>`);\n      } else if (/^## /.test(line)) {\n        out.push(`<h2>${formatInline(line.replace(/^## /, \"\"))}</h2>`);\n      } else if (/^# /.test(line)) {\n        out.push(`<h1>${formatInline(line.replace(/^# /, \"\"))}</h1>`);\n      } else {\n        out.push(`<p>${formatInline(line)}</p>`);\n      }\n    }\n  }\n\n  if (inUl) out.push(\"</ul>\");\n  if (inOl) out.push(\"</ol>\");\n\n  return out.join(\"\\n\");\n}\n\nconst bodyHtml = markdownToHtml(markdown);\n\nreturn [{\n  json: {\n    html: `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>AI Research Report</title>\n  <style>\n    body { font-family: Arial, sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #222; }\n    h1 { border-bottom: 2px solid #333; padding-bottom: 8px; }\n    h2 { margin-top: 28px; color: #1a56db; }\n    h3 { margin-top: 20px; }\n    ul, ol { padding-left: 24px; }\n    li { margin-bottom: 6px; }\n  </style>\n</head>\n<body>\n${bodyHtml}\n</body>\n</html>`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        0
+      ],
+      "id": "beffcf59-ddb8-48b7-9f10-ec4e5d4db830",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6f927139-542d-4348-96ad-b1667c27a3e2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "522d8539010d6bd0688cfa8b5b63d38d209f15e0794a27a905a90f47f79e22f0"
+  },
+  "nodeGroups": [],
+  "id": "27PKYnSUimrQOQA2",
+  "tags": []
+}
