@@ -24,22 +24,6 @@ An automated AI-powered research assistant built with **n8n**, **Tavily Search A
 3. **Run & Export**
    - Open the **Chat** panel and enter a topic (e.g., `What is Neural networks?` or `Explain about LLM`).
    - Inspect the `html` output from **Code in JavaScript** and save it as `report.html` to view in a browser.
-
-## Repository Contents
-
-- `ai-research-agent.json` – Exported n8n workflow (sanitized, no live API keys)
-- `report.html` – Sample generated HTML research report
-- `README.md` – Project documentation and analysis answers
-
-## Analysis Questions
-
-1. **Why is a Research Agent more effective than manual searching?**
-   It automates querying, reading multiple pages, deduplicating facts, and structuring a report in seconds instead of manually opening tabs and copy-pasting notes.
-2. **What is the role of the Tavily Search API?**
-   It provides LLM-ready web search results so the agent can ground answers in current, external information rather than relying solely on training data.
-3. **Why should AI summarize instead of copying results?**
-   Summarization removes redundancy, reconciles overlapping sources, enforces a consistent report structure, and avoids copyright/plagiarism issues.
-4. **How does prompt engineering improve report quality?**
    Clear instructions and formatting constraints keep sections consistent, reduce off-topic filler, and make downstream HTML conversion predictable.
 5. **What production improvements can be added?**
    - Move API keys to n8n credentials or environment variables.
